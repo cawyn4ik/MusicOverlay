@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.vs/
+*.csproj.user
+*.DotSettings.user
+
+# Build
+Release/
+Debug/
+
+# IDE
+.vs/
+.idea/
+*.swp
+*~
+
+# OS
+Thumbs.db
+.DS_Store
+
+# MusicOverlay specific
+settings.json
+logs/
+
+# NuGet
+packages/
+*.nupkg
