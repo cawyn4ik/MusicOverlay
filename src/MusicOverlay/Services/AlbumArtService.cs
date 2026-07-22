@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -23,7 +24,7 @@ public class AlbumArtService : IDisposable
     {
         _httpClient = new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(5)
+            Timeout = TimeSpan.FromSeconds(10)
         };
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("MusicOverlay/1.0");
     }
@@ -31,7 +32,7 @@ public class AlbumArtService : IDisposable
     public async Task<BitmapImage?> GetAlbumArtAsync(string artist, string track)
     {
         if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(track))
-            return GetPlaceholder();
+            return null;
 
         var key = $"{artist.Trim().ToLowerInvariant()} - {track.Trim().ToLowerInvariant()}";
 
@@ -44,6 +45,8 @@ public class AlbumArtService : IDisposable
         var semaphore = _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
         await semaphore.WaitAsync();
 
+        var sw = Stopwatch.StartNew();
+
         try
         {
             if (_cache.TryGetValue(key, out cached))
@@ -51,9 +54,37 @@ public class AlbumArtService : IDisposable
 
             BitmapImage? result = null;
 
-            result = await TryDeezerAsync(artist, track);
+            var tasks = new Task<BitmapImage?>[]
+            {
+                TryDeezerAsync(artist, track),
+                TryITunesAsync(artist, track),
+                TryITunesAsync(track, artist)
+            };
 
-            result ??= await TryITunesAsync(artist, track);
+            while (tasks.Length > 0)
+            {
+                var completed = await Task.WhenAny(tasks);
+                var img = await completed;
+                if (img != null)
+                {
+                    result = img;
+
+                    if (completed == tasks[0])
+                        Log.Debug("AlbumArt: Deezer won for \"{Track}\" by {Artist} in {Elapsed}ms", track, artist, sw.ElapsedMilliseconds);
+                    else if (completed == tasks[1])
+                        Log.Debug("AlbumArt: iTunes(artist,track) won for \"{Track}\" by {Artist} in {Elapsed}ms", track, artist, sw.ElapsedMilliseconds);
+                    else
+                        Log.Debug("AlbumArt: iTunes(track,artist) won for \"{Track}\" by {Artist} in {Elapsed}ms", track, artist, sw.ElapsedMilliseconds);
+
+                    break;
+                }
+                tasks = tasks.Where(t => t != completed).ToArray();
+            }
+
+            if (tasks.Length == 0 && result == null)
+            {
+                Log.Debug("AlbumArt: All sources failed for \"{Track}\" by {Artist} after {Elapsed}ms", track, artist, sw.ElapsedMilliseconds);
+            }
 
             if (result != null)
             {
@@ -64,20 +95,20 @@ public class AlbumArtService : IDisposable
                         _cache.TryRemove(firstKey, out _);
                 }
                 _cache.TryAdd(key, result);
-                Log.Information("Album art fetched for \"{Track}\" by {Artist}", track, artist);
+                Log.Information("Album art fetched for \"{Track}\" by {Artist} in {Elapsed}ms", track, artist, sw.ElapsedMilliseconds);
                 return result;
             }
 
-            Log.Warning("No album art found for \"{Track}\" by {Artist}", track, artist);
-            return GetPlaceholder();
+            return null;
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Album art fetch error for \"{Track}\" by {Artist}", track, artist);
-            return GetPlaceholder();
+            Log.Error(ex, "Album art fetch error for \"{Track}\" by {Artist} after {Elapsed}ms", track, artist, sw.ElapsedMilliseconds);
+            return null;
         }
         finally
         {
+            sw.Stop();
             semaphore.Release();
         }
     }
@@ -135,9 +166,11 @@ public class AlbumArtService : IDisposable
 
     private async Task<BitmapImage?> DownloadBitmapAsync(string url)
     {
+        var sw = Stopwatch.StartNew();
         try
         {
             var bytes = await _httpClient.GetByteArrayAsync(url);
+            Log.Debug("AlbumArt: Downloaded {Bytes} bytes from {Url} in {Elapsed}ms", bytes.Length, url, sw.ElapsedMilliseconds);
             var bitmap = new BitmapImage();
             using var ms = new MemoryStream(bytes);
             bitmap.BeginInit();
@@ -149,8 +182,12 @@ public class AlbumArtService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Failed to download bitmap from {Url}", url);
+            Log.Warning(ex, "Failed to download bitmap from {Url} after {Elapsed}ms", url, sw.ElapsedMilliseconds);
             return null;
+        }
+        finally
+        {
+            sw.Stop();
         }
     }
 

@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using MusicOverlay.Models;
+
 using Serilog;
 
 namespace MusicOverlay.Services;
@@ -30,12 +31,14 @@ public class WindowTitleDetector
     public void Start()
     {
         if (_cts != null) return;
+        Log.Debug("WindowTitleDetector: Starting polling");
         _cts = new CancellationTokenSource();
         _ = PollAsync(_cts.Token);
     }
 
     public void Stop()
     {
+        Log.Debug("WindowTitleDetector: Stopping polling");
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
@@ -43,6 +46,7 @@ public class WindowTitleDetector
 
     private async Task PollAsync(CancellationToken token)
     {
+        Log.Debug("WindowTitleDetector: Poll loop started");
         while (!token.IsCancellationRequested)
         {
             try
@@ -54,6 +58,7 @@ public class WindowTitleDetector
                         _lastTrack.Title != track.Title ||
                         _lastTrack.Artist != track.Artist)
                     {
+                        Log.Debug("WindowTitleDetector: Track changed: \"{Title}\" by {Artist}", track.Title, track.Artist);
                         _lastTrack = track;
                         TrackChanged?.Invoke(track);
                     }

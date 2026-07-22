@@ -24,8 +24,6 @@
             <Setter Property="Foreground" Value="Gray" />
             <Setter Property="Margin" Value="0,0,0,4" />
         </Style>
-        <converters:ThemeColorConverter x:Key="ThemeColorConverter" />
-        <converters:SelectedThemeBorderConverter x:Key="SelectedThemeBorderConverter" />
     </Window.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
@@ -52,58 +50,18 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="140" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <Label Grid.Row="0" Grid.Column="0" Style="{StaticResource SettingsLabel}">Theme:</Label>
-                        <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding AvailableThemes}" SelectedItem="{Binding Theme}" Margin="0,0,0,6" />
-
-                        <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,8">
-                            <TextBlock Text="Click a theme to select it" Style="{StaticResource HintLabel}" />
-                            <ItemsControl ItemsSource="{Binding AvailableThemes}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border CornerRadius="8" Margin="4" Padding="8"
-                                                Cursor="Hand"
-                                                MouseLeftButtonDown="ThemeCard_Click">
-                                            <Border.BorderBrush>
-                                                <MultiBinding Converter="{StaticResource SelectedThemeBorderConverter}">
-                                                    <Binding />
-                                                    <Binding Path="DataContext.Theme" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                </MultiBinding>
-                                            </Border.BorderBrush>
-                                            <Border.BorderThickness>2</Border.BorderThickness>
-                                            <StackPanel Width="120">
-                                                <TextBlock Text="{Binding}" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" Margin="0,0,0,6" />
-                                                <Border Height="60" CornerRadius="4" Background="{Binding ConverterParameter=BackgroundBrush, Converter={StaticResource ThemeColorConverter}}">
-                                                    <StackPanel Margin="8" VerticalAlignment="Center">
-                                                        <TextBlock Text="Track Name" FontSize="10" Foreground="{Binding ConverterParameter=TitleBrush, Converter={StaticResource ThemeColorConverter}}" />
-                                                        <TextBlock Text="Artist Name" FontSize="8" Foreground="{Binding ConverterParameter=ArtistBrush, Converter={StaticResource ThemeColorConverter}}" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <Label Grid.Row="2" Grid.Column="0" Style="{StaticResource SettingsLabel}">Width:</Label>
-                        <Slider Grid.Row="2" Grid.Column="1" Minimum="200" Maximum="600"
+                        <Label Grid.Row="0" Grid.Column="0" Style="{StaticResource SettingsLabel}">Width:</Label>
+                        <Slider Grid.Row="0" Grid.Column="1" Minimum="200" Maximum="600"
                                 Value="{Binding OverlayWidth, UpdateSourceTrigger=PropertyChanged}" TickFrequency="10" Margin="0,0,0,6" />
 
-                        <Label Grid.Row="3" Grid.Column="0" Style="{StaticResource SettingsLabel}">Position:</Label>
-                        <Grid Grid.Row="3" Grid.Column="1">
+                        <Label Grid.Row="1" Grid.Column="0" Style="{StaticResource SettingsLabel}">Position:</Label>
+                        <Grid Grid.Row="1" Grid.Column="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -116,27 +74,27 @@
                                     Width="140" Margin="0,0,0,6" />
                         </Grid>
 
-                        <Label Grid.Row="4" Grid.Column="0" Style="{StaticResource SettingsLabel}">Opacity:</Label>
-                        <Slider Grid.Row="4" Grid.Column="1" Minimum="0.1" Maximum="1.0"
+                        <Label Grid.Row="2" Grid.Column="0" Style="{StaticResource SettingsLabel}">Opacity:</Label>
+                        <Slider Grid.Row="2" Grid.Column="1" Minimum="0.1" Maximum="1.0"
                                 Value="{Binding Opacity, UpdateSourceTrigger=PropertyChanged}" TickFrequency="0.1" Margin="0,0,0,6" />
 
-                        <Label Grid.Row="5" Grid.Column="0" Style="{StaticResource SettingsLabel}">Font:</Label>
-                        <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding AvailableFonts}" SelectedItem="{Binding FontFamily}" Margin="0,0,0,6" />
+                        <Label Grid.Row="3" Grid.Column="0" Style="{StaticResource SettingsLabel}">Font:</Label>
+                        <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding AvailableFonts}" SelectedItem="{Binding FontFamily}" Margin="0,0,0,6" />
 
-                        <Label Grid.Row="6" Grid.Column="0" Style="{StaticResource SettingsLabel}">Title Size:</Label>
-                        <Slider Grid.Row="6" Grid.Column="1" Minimum="10" Maximum="32"
+                        <Label Grid.Row="4" Grid.Column="0" Style="{StaticResource SettingsLabel}">Title Size:</Label>
+                        <Slider Grid.Row="4" Grid.Column="1" Minimum="10" Maximum="32"
                                 Value="{Binding TitleFontSize, UpdateSourceTrigger=PropertyChanged}" TickFrequency="1" Margin="0,0,0,6" />
 
-                        <Label Grid.Row="7" Grid.Column="0" Style="{StaticResource SettingsLabel}">Artist Size:</Label>
-                        <Slider Grid.Row="7" Grid.Column="1" Minimum="8" Maximum="24"
+                        <Label Grid.Row="5" Grid.Column="0" Style="{StaticResource SettingsLabel}">Artist Size:</Label>
+                        <Slider Grid.Row="5" Grid.Column="1" Minimum="8" Maximum="24"
                                 Value="{Binding ArtistFontSize, UpdateSourceTrigger=PropertyChanged}" TickFrequency="1" Margin="0,0,0,6" />
 
-                        <Label Grid.Row="8" Grid.Column="0" Style="{StaticResource SettingsLabel}">Duration:</Label>
-                        <Slider Grid.Row="8" Grid.Column="1" Minimum="1000" Maximum="15000"
+                        <Label Grid.Row="6" Grid.Column="0" Style="{StaticResource SettingsLabel}">Duration:</Label>
+                        <Slider Grid.Row="6" Grid.Column="1" Minimum="1000" Maximum="15000"
                                 Value="{Binding DisplayDuration, UpdateSourceTrigger=PropertyChanged}" TickFrequency="500" Margin="0,0,0,6" />
 
-                        <Label Grid.Row="9" Grid.Column="0" Style="{StaticResource SettingsLabel}">Log Level:</Label>
-                        <ComboBox Grid.Row="9" Grid.Column="1" ItemsSource="{Binding AvailableLogLevels}" SelectedItem="{Binding LogLevel}" Margin="0,0,0,6" />
+                        <Label Grid.Row="7" Grid.Column="0" Style="{StaticResource SettingsLabel}">Log Level:</Label>
+                        <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding AvailableLogLevels}" SelectedItem="{Binding LogLevel}" Margin="0,0,0,6" />
                     </Grid>
                 </GroupBox>
 
@@ -145,14 +103,12 @@
                         <CheckBox IsChecked="{Binding ShowAlbumArt}" Margin="0,0,0,6">Show Album Art</CheckBox>
                         <CheckBox IsChecked="{Binding ShowProgressBar}" Margin="0,0,0,6">Show Progress Bar</CheckBox>
                         <CheckBox IsChecked="{Binding WidgetMode}" Margin="0,0,0,6">Widget Mode (always visible)</CheckBox>
-                        <CheckBox IsChecked="{Binding EnableSmartGradient}" Margin="0,0,0,6" x:Name="SmartGradientCheckbox">Smart Gradient (color from album art)</CheckBox>
-                        <Grid Margin="20,0,0,6"
-                              IsEnabled="{Binding IsChecked, ElementName=SmartGradientCheckbox}">
+                        <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Opacity:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
+                            <TextBlock Grid.Column="0" Text="Smart Gradient Opacity:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
                             <Slider Grid.Column="1" Minimum="0.1" Maximum="1.0"
                                     Value="{Binding SmartGradientOpacity, UpdateSourceTrigger=PropertyChanged}" TickFrequency="0.05"
                                     IsSnapToTickEnabled="True" />

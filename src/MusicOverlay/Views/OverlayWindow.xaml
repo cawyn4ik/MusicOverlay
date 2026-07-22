@@ -59,9 +59,8 @@
                 MouseLeftButtonUp="OnMouseLeftButtonUp">
             <Grid>
                 <Border Background="{DynamicResource BackgroundBrush}" CornerRadius="0,0,12,12" />
-                <Border Background="{Binding DominantBackgroundColor, Converter={StaticResource ColorToBrushConverter}, ConverterParameter=0.85}"
-                        CornerRadius="0,0,12,12"
-                        Visibility="{Binding EnableSmartGradient, Converter={StaticResource BoolToVisConverter}}" />
+                <Border Background="{Binding DominantBackgroundColor, Converter={StaticResource ColorToBrushConverter}}"
+                        CornerRadius="0,0,12,12" />
                 <Grid Margin="16,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -98,42 +97,20 @@
                                    Foreground="{DynamicResource LabelBrush}"
                                    TextTrimming="CharacterEllipsis" />
 
-                        <TextBlock Grid.Row="1" x:Name="TitleTextMain"
+                        <TextBlock Grid.Row="1"
+                                   Text="{Binding Artist}"
+                                   FontFamily="{Binding FontFamily}"
+                                   FontSize="{Binding ArtistFontSize}"
+                                   Foreground="{DynamicResource ArtistBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+
+                        <TextBlock Grid.Row="2" x:Name="TitleTextMain"
                                    Text="{Binding Title}"
                                    FontFamily="{Binding FontFamily}"
                                    FontSize="{Binding TitleFontSize}"
                                    FontWeight="SemiBold"
-                                   Foreground="{Binding DynamicTitleColor, Converter={StaticResource ColorToBrushConverter}}"
-                                   TextTrimming="CharacterEllipsis"
-                                   MaxWidth="240">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding EnableSmartGradient}" Value="False">
-                                            <Setter Property="Foreground" Value="{DynamicResource TitleBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-
-                        <TextBlock Grid.Row="2" x:Name="ArtistTextMain"
-                                   Text="{Binding Artist}"
-                                   FontFamily="{Binding FontFamily}"
-                                   FontSize="{Binding ArtistFontSize}"
-                                   Foreground="{Binding DynamicArtistColor, Converter={StaticResource ColorToBrushConverter}}"
-                                   TextTrimming="CharacterEllipsis"
-                                   MaxWidth="240">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding EnableSmartGradient}" Value="False">
-                                            <Setter Property="Foreground" Value="{DynamicResource ArtistBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                                   Foreground="{DynamicResource TitleBrush}"
+                                   TextTrimming="CharacterEllipsis" />
 
                         <Grid Grid.Row="3"
                               Visibility="{Binding ShowProgressBar, Converter={StaticResource BoolToVisConverter}}">

@@ -1,7 +1,9 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 using Windows.Media;
 using Windows.Media.Control;
 using MusicOverlay.Models;
@@ -21,6 +23,7 @@ public class MediaService : IDisposable
 
     private string _lastTitle = "";
     private string _lastArtist = "";
+    private readonly SemaphoreSlim _emitSemaphore = new(1, 1);
 
     public event Action<TrackInfo>? TrackChanged;
     public event Action<TrackInfo>? ProgressUpdated;
@@ -135,6 +138,7 @@ public class MediaService : IDisposable
         session ??= _currentSession;
         if (session == null) return;
 
+        await _emitSemaphore.WaitAsync();
         try
         {
             var props = await session.TryGetMediaPropertiesAsync();
@@ -149,11 +153,55 @@ public class MediaService : IDisposable
             if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(artist))
                 return;
 
-            if (title == _lastTitle && artist == _lastArtist)
+            var normalizedTitle = title.Trim().ToLowerInvariant();
+            var normalizedArtist = artist.Trim().ToLowerInvariant();
+
+            if (normalizedTitle == _lastTitle && normalizedArtist == _lastArtist)
                 return;
 
-            _lastTitle = title;
-            _lastArtist = artist;
+            _lastTitle = normalizedTitle;
+            _lastArtist = normalizedArtist;
+
+            var timeline = session.GetTimelineProperties();
+            var position = timeline?.Position ?? TimeSpan.Zero;
+            var duration = timeline?.EndTime ?? TimeSpan.Zero;
+
+            var sw = Stopwatch.StartNew();
+            BitmapImage? thumbnail = null;
+
+            if (props.Thumbnail != null)
+            {
+                try
+                {
+                    var stream = await props.Thumbnail.OpenReadAsync();
+                    var bitmap = new BitmapImage();
+                    using var memStream = new MemoryStream();
+                    using var inputStream = stream.AsStreamForRead();
+                    await inputStream.CopyToAsync(memStream);
+                    memStream.Position = 0;
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = memStream;
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+                    thumbnail = bitmap;
+                    Log.Debug("EmitCurrentTrack: SMTC thumbnail loaded in {Elapsed}ms", sw.ElapsedMilliseconds);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "EmitCurrentTrack: SMTC thumbnail failed after {Elapsed}ms", sw.ElapsedMilliseconds);
+                }
+            }
+
+            if (thumbnail == null)
+            {
+                Log.Debug("EmitCurrentTrack: No SMTC thumbnail, trying API");
+                thumbnail = await _albumArtService.GetAlbumArtAsync(artist, title);
+                if (thumbnail != null)
+                    Log.Debug("EmitCurrentTrack: API result in {Elapsed}ms", sw.ElapsedMilliseconds);
+                else
+                    Log.Debug("EmitCurrentTrack: No art found after {Elapsed}ms", sw.ElapsedMilliseconds);
+            }
 
             var track = new TrackInfo
             {
@@ -161,53 +209,21 @@ public class MediaService : IDisposable
                 Artist = artist,
                 IsPlaying = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
                 Source = "SMTC",
-                Thumbnail = null
+                Thumbnail = thumbnail ?? _albumArtService.GetPlaceholder(),
+                Position = position,
+                Duration = duration
             };
 
-            Log.Information("Track changed via SMTC: \"{Title}\" by {Artist}", track.Title, track.Artist);
+            Log.Information("Track changed via SMTC: \"{TrackTitle}\" by {TrackArtist}", track.Title, track.Artist);
             TrackChanged?.Invoke(track);
-
-            _ = LoadAlbumArtAsync(track, props.Thumbnail);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Error getting SMTC media properties");
         }
-    }
-
-    private async Task LoadAlbumArtAsync(TrackInfo track, Windows.Storage.Streams.IRandomAccessStreamReference? thumbnail)
-    {
-        if (thumbnail != null)
+        finally
         {
-            try
-            {
-                var stream = await thumbnail.OpenReadAsync();
-                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                using var memStream = new MemoryStream();
-                using var inputStream = stream.AsStreamForRead();
-                await inputStream.CopyToAsync(memStream);
-                memStream.Position = 0;
-                bitmap.BeginInit();
-                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = memStream;
-                bitmap.EndInit();
-                bitmap.Freeze();
-                track.Thumbnail = bitmap;
-                Log.Debug("Album art loaded from SMTC thumbnail");
-                TrackChanged?.Invoke(track);
-                return;
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Failed to load SMTC thumbnail");
-            }
-        }
-
-        var art = await _albumArtService.GetAlbumArtAsync(track.Artist, track.Title);
-        if (art != null)
-        {
-            track.Thumbnail = art;
-            TrackChanged?.Invoke(track);
+            _emitSemaphore.Release();
         }
     }
 
@@ -224,12 +240,15 @@ public class MediaService : IDisposable
                     if (props != null)
                     {
                         var playbackInfo = _currentSession.GetPlaybackInfo();
+                        var timeline = _currentSession.GetTimelineProperties();
                         var track = new TrackInfo
                         {
                             Title = props.Title ?? "",
                             Artist = props.Artist ?? "",
                             IsPlaying = playbackInfo?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
-                            Source = "SMTC"
+                            Source = "SMTC",
+                            Position = timeline?.Position ?? TimeSpan.Zero,
+                            Duration = timeline?.EndTime ?? TimeSpan.Zero
                         };
                         ProgressUpdated?.Invoke(track);
                     }

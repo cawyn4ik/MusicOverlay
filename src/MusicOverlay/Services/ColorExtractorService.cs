@@ -20,17 +20,24 @@ public class ColorExtractorService
         {
             var key = bitmap.UriSource?.ToString() ?? bitmap.GetHashCode().ToString();
             if (_cache.TryGetValue(key, out var cached))
+            {
+                Log.Debug("ColorExtractor: Cache hit for {Key} -> ({Cached})", key, cached.dominant);
                 return cached;
+            }
 
+            Log.Debug("ColorExtractor: Cache miss for {Key}, extracting...", key);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var dominantColor = ExtractDominantColor(bitmap);
             var textColor = CalculateTextColor(dominantColor);
+            sw.Stop();
 
             _cache[key] = (dominantColor, textColor);
+            Log.Debug("ColorExtractor: Extracted dominant={Dom} text={Text} in {Elapsed:f1}ms", dominantColor, textColor, sw.Elapsed.TotalMilliseconds);
             return (dominantColor, textColor);
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Failed to extract colors from bitmap");
+            Log.Warning(ex, "ColorExtractor: Failed to extract colors from bitmap");
             return (Color.FromRgb(30, 30, 30), Colors.White);
         }
     }

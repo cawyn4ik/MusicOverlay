@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -45,6 +46,9 @@ public partial class App : Application
         SetupLogging(_settingsService.Settings.LogLevel);
 
         Log.Information("=== MusicOverlay starting ===");
+        Log.Information("Settings: Width={Width}, Opacity={Opacity}, Font={Font}",
+            _settingsService.Settings.Width,
+            _settingsService.Settings.Opacity, _settingsService.Settings.FontFamily);
 
         _albumArtService = new AlbumArtService();
         _windowTitleDetector = new WindowTitleDetector();
@@ -58,11 +62,18 @@ public partial class App : Application
 
         _mediaService.TrackChanged += track =>
         {
-            Dispatcher.Invoke(() =>
+            var sw = Stopwatch.StartNew();
+            Dispatcher.BeginInvoke(() =>
             {
+                Log.Debug("App.TrackChanged: Title=\"{Title}\" Artist=\"{Artist}\" Source={Source} HasArt={HasArt}",
+                    track.Title, track.Artist, track.Source, track.Thumbnail != null);
+
                 _overlayViewModel.ShowAlbumArt = _settingsService.Settings.ShowAlbumArt;
                 _overlayViewModel.ShowProgressBar = _settingsService.Settings.ShowProgressBar;
                 _overlayViewModel.UpdateTrack(track);
+
+                Log.Debug("App.TrackChanged: UpdateTrack done in {Elapsed}ms, IsPlaying={IsPlaying}",
+                    sw.ElapsedMilliseconds, track.IsPlaying);
 
                 if (track.IsPlaying == false && _settingsService.Settings.HideOnPause && !_overlayWindow.IsWidgetModeEnabled())
                 {
@@ -70,18 +81,24 @@ public partial class App : Application
                     _pauseHideTimer?.Dispose();
 
                     var delay = _settingsService.Settings.HideOnPauseDelay;
+                    Log.Debug("App.TrackChanged: Paused, scheduling hide in {Delay}ms", delay);
                     if (delay > 0)
                     {
                         _pauseHideTimer = new System.Timers.Timer(delay);
                         _pauseHideTimer.Elapsed += (s, a) =>
                         {
-                            Dispatcher.Invoke(() => _overlayWindow.ForceHide());
+                            Dispatcher.Invoke(() =>
+                            {
+                                Log.Debug("App: Pause timer elapsed, hiding overlay");
+                                _overlayWindow.ForceHide();
+                            });
                         };
                         _pauseHideTimer.AutoReset = false;
                         _pauseHideTimer.Start();
                     }
                     else
                     {
+                        Log.Debug("App.TrackChanged: Paused, hiding immediately");
                         _overlayWindow.ForceHide();
                     }
                 }
@@ -90,7 +107,7 @@ public partial class App : Application
 
         _mediaService.ProgressUpdated += track =>
         {
-            Dispatcher.Invoke(() =>
+            Dispatcher.BeginInvoke(() =>
             {
                 _overlayViewModel.UpdateProgress(track);
             });
@@ -98,6 +115,7 @@ public partial class App : Application
 
         _overlayWindow.Show();
         _overlayWindow.Hide();
+        Log.Debug("App: Overlay window created and hidden");
 
         _ = _mediaService.InitializeAsync();
 
@@ -197,29 +215,37 @@ public partial class App : Application
 
         var settings = _settingsService!.Settings;
 
+        Log.Debug("App: Registering hotkeys: Toggle={Toggle}, Refresh={Refresh}, Settings={Settings}, Quit={Quit}",
+            settings.HotkeyToggle, settings.HotkeyRefresh, settings.HotkeySettings, settings.HotkeyQuit);
+
         _hotkeyService.Register(settings.HotkeyToggle, () =>
         {
+            Log.Debug("App: Hotkey Toggle triggered");
             Dispatcher.Invoke(ToggleOverlay);
         });
 
         _hotkeyService.Register(settings.HotkeyRefresh, () =>
         {
+            Log.Debug("App: Hotkey Refresh triggered");
             Dispatcher.Invoke(ForceRefresh);
         });
 
         _hotkeyService.Register(settings.HotkeySettings, () =>
         {
+            Log.Debug("App: Hotkey Settings triggered");
             Dispatcher.Invoke(OpenSettings);
         });
 
         _hotkeyService.Register(settings.HotkeyQuit, () =>
         {
+            Log.Debug("App: Hotkey Quit triggered");
             Dispatcher.Invoke(ExitApp);
         });
     }
 
     private void ReRegisterHotkeys()
     {
+        Log.Debug("App: Re-registering hotkeys after settings change");
         _hotkeyService?.Dispose();
         RegisterHotkeys();
     }
@@ -228,13 +254,20 @@ public partial class App : Application
     {
         if (_overlayWindow == null) return;
         if (_overlayWindow.Visibility == Visibility.Visible)
+        {
+            Log.Debug("App: Toggle overlay -> hide");
             _overlayWindow.ForceHide();
+        }
         else
+        {
+            Log.Debug("App: Toggle overlay -> force refresh");
             _mediaService?.ForceRefresh();
+        }
     }
 
     private void ForceRefresh()
     {
+        Log.Debug("App: Force refresh triggered");
         _mediaService?.ForceRefresh();
     }
 
@@ -242,13 +275,17 @@ public partial class App : Application
     {
         if (_settingsWindow != null)
         {
+            Log.Debug("App: Settings window already open, focusing");
             _settingsWindow.Focus();
             return;
         }
 
+        Log.Debug("App: Opening settings window");
         var vm = new SettingsViewModel(_settingsService!.Settings);
         vm.SettingsApplied += newSettings =>
         {
+            Log.Information("App: Settings applied: Width={Width}, Opacity={Opacity}",
+                newSettings.Width, newSettings.Opacity);
             ApplySettingsToOverlay(newSettings);
             ReRegisterHotkeys();
         };
@@ -256,6 +293,7 @@ public partial class App : Application
         _settingsWindow = new SettingsWindow(vm);
         _settingsWindow.Closed += (s, a) =>
         {
+            Log.Debug("App: Settings window closed");
             _settingsWindow = null;
             _overlayWindow.DisableDragMode();
         };
@@ -267,6 +305,10 @@ public partial class App : Application
     private void ApplySettingsToOverlay(AppSettings settings)
     {
         if (_overlayWindow == null) return;
+
+        Log.Debug("App.ApplySettings: pos={Pos} offset={Offset} opacity={Opacity} duration={Duration} width={Width}",
+            settings.HorizontalPosition, settings.VerticalOffset, settings.Opacity,
+            settings.DisplayDuration, settings.Width);
 
         _overlayWindow.UpdateVerticalOffset(settings.VerticalOffset);
         _overlayWindow.UpdateHorizontalPosition(settings.HorizontalPosition);
@@ -283,28 +325,7 @@ public partial class App : Application
         _overlayViewModel.FontFamily = settings.FontFamily;
         _overlayViewModel.TitleFontSize = settings.TitleFontSize;
         _overlayViewModel.ArtistFontSize = settings.ArtistFontSize;
-        _overlayViewModel.EnableSmartGradient = settings.EnableSmartGradient;
-
-        var themeFile = settings.Theme switch
-        {
-            "Neon" => "Styles/NeonTheme.xaml",
-            "Glass" => "Styles/GlassTheme.xaml",
-            _ => "Styles/MinimalTheme.xaml"
-        };
-
-        try
-        {
-            var dict = new ResourceDictionary
-            {
-                Source = new Uri($"pack://application:,,,/{themeFile}", UriKind.Absolute)
-            };
-            Resources.MergedDictionaries.Clear();
-            Resources.MergedDictionaries.Add(dict);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Failed to load theme: {Theme}", settings.Theme);
-        }
+        _overlayViewModel.SmartGradientOpacity = settings.SmartGradientOpacity;
     }
 
     private void ExitApp()
@@ -314,7 +335,11 @@ public partial class App : Application
         {
             var result = MessageBox.Show("Are you sure you want to exit MusicOverlay?",
                 "MusicOverlay", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes) return;
+            if (result != MessageBoxResult.Yes)
+            {
+                Log.Debug("App: Exit cancelled by user");
+                return;
+            }
         }
 
         Log.Information("MusicOverlay shutting down");

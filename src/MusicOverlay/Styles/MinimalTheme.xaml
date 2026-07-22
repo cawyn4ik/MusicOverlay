@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Color x:Key="BackgroundColor">#CC121212</Color>
+    <Color x:Key="BackgroundColor">#F0121212</Color>
     <Color x:Key="BorderColor">#14FFFFFF</Color>
     <Color x:Key="TitleColor">White</Color>
     <Color x:Key="ArtistColor">#99FFFFFF</Color>

@@ -26,11 +26,13 @@ public partial class OverlayWindow : Window
     public OverlayWindow()
     {
         InitializeComponent();
+        Log.Debug("OverlayWindow: Constructor");
         Loaded += OnLoaded;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        Log.Debug("OverlayWindow: Loaded, setting layered window styles");
         var hwnd = new WindowInteropHelper(this).Handle;
         var exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW);
@@ -48,10 +50,12 @@ public partial class OverlayWindow : Window
 
         _slideOutStoryboard.Completed -= OnSlideOutCompleted;
         _slideOutStoryboard.Completed += OnSlideOutCompleted;
+        Log.Debug("OverlayWindow: Animations loaded");
     }
 
     private void OnSlideInCompleted(object? sender, EventArgs e)
     {
+        Log.Debug("OverlayWindow: SlideIn completed");
         _viewModel?.OnSlideInComplete();
         MainBorder.Opacity = _userOpacity;
         StartHideTimer();
@@ -59,12 +63,14 @@ public partial class OverlayWindow : Window
 
     private void OnSlideOutCompleted(object? sender, EventArgs e)
     {
+        Log.Debug("OverlayWindow: SlideOut completed");
         _viewModel?.OnSlideOutComplete();
     }
 
     public void SetViewModel(OverlayViewModel viewModel)
     {
         if (DataContext == viewModel) return;
+        Log.Debug("OverlayWindow: Setting ViewModel");
         DataContext = viewModel;
         _viewModel = viewModel;
         _viewModel.RequestSlideIn += OnRequestSlideIn;
@@ -78,7 +84,10 @@ public partial class OverlayWindow : Window
             Dispatcher.Invoke(() =>
             {
                 if (_viewModel?.IsPlaying == true)
+                {
+                    Log.Debug("OverlayWindow: Hide timer elapsed, sliding out");
                     OnRequestSlideOut();
+                }
             });
         };
         _hideTimer.AutoReset = false;
@@ -86,6 +95,7 @@ public partial class OverlayWindow : Window
 
     public void UpdateDisplayDuration(int ms)
     {
+        Log.Debug("OverlayWindow: DisplayDuration={Ms}ms", ms);
         if (_hideTimer != null)
         {
             _hideTimer.Interval = ms > 0 ? ms : 1;
@@ -94,6 +104,7 @@ public partial class OverlayWindow : Window
 
     public void UpdateClickThrough(bool enabled)
     {
+        Log.Debug("OverlayWindow: ClickThrough={Enabled}", enabled);
         var hwnd = new WindowInteropHelper(this).Handle;
         var exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
         if (enabled)
@@ -110,6 +121,7 @@ public partial class OverlayWindow : Window
 
     public void UpdateWidgetMode(bool enabled)
     {
+        Log.Debug("OverlayWindow: WidgetMode={Enabled}", enabled);
         _widgetModeEnabled = enabled;
         if (enabled)
         {
@@ -130,7 +142,7 @@ public partial class OverlayWindow : Window
         MainBorder.Cursor = Cursors.SizeAll;
         Show();
         Topmost = true;
-        Log.Information("Drag mode enabled");
+        Log.Information("OverlayWindow: Drag mode enabled");
     }
 
     public void DisableDragMode()
@@ -142,7 +154,7 @@ public partial class OverlayWindow : Window
             Show();
         else
             Hide();
-        Log.Information("Drag mode disabled");
+        Log.Information("OverlayWindow: Drag mode disabled");
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -174,27 +186,30 @@ public partial class OverlayWindow : Window
 
     public void UpdateVerticalOffset(int offset)
     {
+        Log.Debug("OverlayWindow: VerticalOffset={Offset}", offset);
         Top = offset;
     }
 
     public void UpdateHorizontalPosition(string position)
     {
         var screenWidth = SystemParameters.PrimaryScreenWidth;
-        var windowWidth = ActualWidth > 0 ? ActualWidth : _overlayWidth;
-        if (windowWidth <= 0) windowWidth = 360;
+        var borderWidth = _overlayWidth > 0 ? _overlayWidth : 360;
+        var offset = (screenWidth - borderWidth) / 2;
 
         switch (position.ToLowerInvariant())
         {
             case "left":
-                Left = 0;
+                Left = -offset;
                 break;
             case "right":
-                Left = screenWidth - windowWidth;
+                Left = offset;
                 break;
             default:
-                Left = (screenWidth - windowWidth) / 2;
+                Left = 0;
                 break;
         }
+        Log.Debug("OverlayWindow: Position={Position} screenW={ScreenW} borderW={BorderW} Left={Left}",
+            position, screenWidth, borderWidth, Left);
     }
 
     public void UpdateOverlayWidth(int width)
@@ -204,6 +219,7 @@ public partial class OverlayWindow : Window
 
     public void UpdateOverlayOpacity(double opacity)
     {
+        Log.Debug("OverlayWindow: Opacity={Opacity}", opacity);
         _userOpacity = opacity;
         MainBorder.Opacity = opacity;
     }
@@ -212,6 +228,7 @@ public partial class OverlayWindow : Window
     {
         if (e.PropertyName == nameof(OverlayViewModel.IsVisible) && _viewModel != null)
         {
+            Log.Debug("OverlayWindow: IsVisible changed to {IsVisible}", _viewModel.IsVisible);
             if (_viewModel.IsVisible)
                 Show();
             else
@@ -221,6 +238,7 @@ public partial class OverlayWindow : Window
 
     private void OnRequestSlideIn()
     {
+        Log.Debug("OverlayWindow: SlideIn requested");
         _hideTimer?.Stop();
         MainBorder.Opacity = 0;
         Show();
@@ -230,6 +248,7 @@ public partial class OverlayWindow : Window
 
     private void OnRequestSlideOut()
     {
+        Log.Debug("OverlayWindow: SlideOut requested");
         if (_slideOutStoryboard == null) return;
         _hideTimer?.Stop();
         MainBorder.BeginStoryboard(_slideOutStoryboard);
@@ -237,6 +256,7 @@ public partial class OverlayWindow : Window
 
     public void ForceHide()
     {
+        Log.Debug("OverlayWindow: ForceHide");
         _hideTimer?.Stop();
         _viewModel?.OnSlideOutComplete();
         Hide();
@@ -245,6 +265,8 @@ public partial class OverlayWindow : Window
     private void StartHideTimer()
     {
         if (_widgetModeEnabled) return;
+        var interval = _hideTimer?.Interval ?? 0;
+        Log.Debug("OverlayWindow: Starting hide timer ({Interval}ms)", interval);
         _hideTimer?.Start();
     }
 

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MusicOverlay.Models;
+using Serilog;
 
 namespace MusicOverlay.ViewModels;
 
@@ -12,7 +13,6 @@ public partial class SettingsViewModel : ObservableObject
     private readonly AppSettings _settings;
     private bool _isLoading;
 
-    public IReadOnlyList<string> AvailableThemes { get; } = new[] { "Minimal", "Neon", "Glass" };
     public IReadOnlyList<string> AvailableProviders { get; } = new[] { "Auto", "Deezer", "iTunes", "None" };
     public IReadOnlyList<string> AvailableLogLevels { get; } = new[] { "Verbose", "Debug", "Information", "Warning", "Error" };
     public IReadOnlyList<string> AvailablePositions { get; } = new[] { "Left", "Center", "Right" };
@@ -21,9 +21,6 @@ public partial class SettingsViewModel : ObservableObject
         "Segoe UI", "Arial", "Consolas", "Verdana", "Tahoma",
         "Trebuchet MS", "Georgia", "Times New Roman", "Courier New", "Lucida Console"
     };
-
-    [ObservableProperty]
-    private string _theme;
 
     [ObservableProperty]
     private int _displayDuration;
@@ -77,9 +74,6 @@ public partial class SettingsViewModel : ObservableObject
     private string _albumArtProvider;
 
     [ObservableProperty]
-    private bool _enableSmartGradient;
-
-    [ObservableProperty]
     private double _smartGradientOpacity;
 
     [ObservableProperty]
@@ -106,7 +100,6 @@ public partial class SettingsViewModel : ObservableObject
     {
         _settings = settings;
         _isLoading = true;
-        Theme = "";
         YandexMusicProcessName = "";
         AlbumArtProvider = "Auto";
         LogLevel = "Information";
@@ -124,7 +117,6 @@ public partial class SettingsViewModel : ObservableObject
     private void LoadFromSettings()
     {
         _isLoading = true;
-        Theme = CleanComboBoxValue(_settings.Theme);
         DisplayDuration = _settings.DisplayDuration;
         OverlayWidth = _settings.Width;
         VerticalOffset = _settings.VerticalOffset;
@@ -142,7 +134,6 @@ public partial class SettingsViewModel : ObservableObject
         YandexMusicProcessName = _settings.YandexMusicProcessName;
         EnableAlbumArtSearch = _settings.EnableAlbumArtSearch;
         AlbumArtProvider = CleanComboBoxValue(_settings.AlbumArtProvider);
-        EnableSmartGradient = _settings.EnableSmartGradient;
         SmartGradientOpacity = _settings.SmartGradientOpacity;
         LogLevel = CleanComboBoxValue(_settings.LogLevel);
         HotkeyToggle = _settings.HotkeyToggle;
@@ -175,7 +166,9 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Apply()
     {
-        _settings.Theme = Theme;
+        Log.Information("Settings.Apply: Pos={Pos}, Opacity={Opacity}, Width={Width}, SmartGradOpacity={Smart}",
+            HorizontalPosition, Opacity, OverlayWidth, SmartGradientOpacity);
+
         _settings.DisplayDuration = DisplayDuration;
         _settings.Width = OverlayWidth;
         _settings.VerticalOffset = VerticalOffset;
@@ -193,7 +186,6 @@ public partial class SettingsViewModel : ObservableObject
         _settings.YandexMusicProcessName = YandexMusicProcessName;
         _settings.EnableAlbumArtSearch = EnableAlbumArtSearch;
         _settings.AlbumArtProvider = AlbumArtProvider;
-        _settings.EnableSmartGradient = EnableSmartGradient;
         _settings.SmartGradientOpacity = SmartGradientOpacity;
         _settings.LogLevel = LogLevel;
         _settings.HotkeyToggle = HotkeyToggle;
@@ -209,14 +201,15 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Cancel()
     {
+        Log.Debug("Settings.Cancel: Reverting to saved settings");
         LoadFromSettings();
     }
 
     [RelayCommand]
     private void ResetDefaults()
     {
+        Log.Information("Settings.ResetDefaults: Resetting all settings to defaults");
         var defaults = new AppSettings();
-        Theme = defaults.Theme;
         DisplayDuration = defaults.DisplayDuration;
         OverlayWidth = defaults.Width;
         VerticalOffset = defaults.VerticalOffset;
@@ -234,7 +227,6 @@ public partial class SettingsViewModel : ObservableObject
         YandexMusicProcessName = defaults.YandexMusicProcessName;
         EnableAlbumArtSearch = defaults.EnableAlbumArtSearch;
         AlbumArtProvider = defaults.AlbumArtProvider;
-        EnableSmartGradient = defaults.EnableSmartGradient;
         SmartGradientOpacity = defaults.SmartGradientOpacity;
         LogLevel = defaults.LogLevel;
         HotkeyToggle = defaults.HotkeyToggle;

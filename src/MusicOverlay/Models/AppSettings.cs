@@ -5,7 +5,6 @@ namespace MusicOverlay.Models;
 
 public class AppSettings
 {
-    public string Theme { get; set; } = "Minimal";
     public int DisplayDuration { get; set; } = 4000;
     public int Width { get; set; } = 360;
     public int VerticalOffset { get; set; } = 20;
@@ -26,7 +25,6 @@ public class AppSettings
     public bool EnableAlbumArtSearch { get; set; } = true;
     public string AlbumArtProvider { get; set; } = "Auto";
 
-    public bool EnableSmartGradient { get; set; } = false;
     public double SmartGradientOpacity { get; set; } = 0.85;
 
     public string LogLevel { get; set; } = "Information";
